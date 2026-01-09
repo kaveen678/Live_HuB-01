@@ -7,9 +7,7 @@
     <title>Premium Glass Player - Admin Pro</title>
     
     <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css" />
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-    <script src="https://cdn.plyr.io/3.7.8/plyr.polyfilled.js"></script>
-
+    
     <style>
         :root {
             --glass-bg: rgba(255, 255, 255, 0.1);
@@ -54,6 +52,8 @@
         }
 
         .plyr { border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; }
+        .plyr--full-ui input[type=range] { color: var(--accent); }
+        .plyr__control--overlaid { background: var(--accent); color: #000; }
         .plyr__progress, .plyr__time--current, .plyr__time--duration { display: none !important; }
 
         #adminPanel {
@@ -169,76 +169,69 @@
     <div class="designer">Design & Powered By Kaveen Chamodya</div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
+
 <script>
     const video = document.getElementById('player');
     
-    // ඔබ ලබාදුන් අලුත්ම ලින්ක් එක Default ලෙස මෙහි ඇතුළත් කර ඇත
+    // ඔබ ලබාදුන් අලුත්ම ලින්ක් එක
     let defaultUrl = 'https://sonydaimenew.akamaized.net/hls/live/2022320/DAI16ME-V3/std_lrh-800300010.m3u8?hdnea=exp=1767987563~acl=/*~id=59092977313767184279838069214024~hmac=87ba85e64c126da575f69179284d4436d4ac53288fe4f52fec666613f04826fe';
     
     let savedSource = localStorage.getItem('stream_url') || defaultUrl;
-    let lastUpdated = localStorage.getItem('last_update_time') || 'N/A';
-
     document.getElementById('currentLinkDisp').innerText = savedSource;
-    document.getElementById('lastUpdatedDisp').innerText = lastUpdated;
+    document.getElementById('lastUpdatedDisp').innerText = localStorage.getItem('last_update_time') || 'N/A';
 
-    document.addEventListener('DOMContentLoaded', () => {
-        const defaultOptions = {
+    // Player එක Initialize කරන Function එක
+    const initPlyr = () => {
+        const options = {
             controls: ['play-large', 'play', 'mute', 'volume', 'captions', 'settings', 'pip', 'airplay', 'fullscreen'],
             settings: ['quality', 'speed']
         };
 
         if (Hls.isSupported()) {
-            const hls = new Hls({
-                xhrSetup: function(xhr, url) {
-                    xhr.withCredentials = false;
-                }
-            });
+            const hls = new Hls({ xhrSetup: xhr => xhr.withCredentials = false });
             hls.loadSource(savedSource);
             hls.attachMedia(video);
             hls.on(Hls.Events.MANIFEST_PARSED, () => {
-                const availableQualities = hls.levels.map((l) => l.height);
-                availableQualities.unshift(0); 
-                defaultOptions.quality = {
+                const qualities = hls.levels.map(l => l.height);
+                qualities.unshift(0); 
+                options.quality = {
                     default: 0,
-                    options: availableQualities,
+                    options: qualities,
                     forced: true,
-                    onChange: (e) => {
-                        if (e === 0) window.hls.currentLevel = -1;
-                        else window.hls.levels.forEach((l, i) => { if (l.height === e) window.hls.currentLevel = i; });
-                    },
+                    onChange: q => {
+                        if (q === 0) window.hls.currentLevel = -1;
+                        else window.hls.levels.forEach((l, i) => { if (l.height === q) window.hls.currentLevel = i; });
+                    }
                 };
-                new Plyr(video, defaultOptions);
+                new Plyr(video, options);
             });
             window.hls = hls;
-        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        } else {
             video.src = savedSource;
-            new Plyr(video, defaultOptions);
+            new Plyr(video, options);
         }
-    });
+    };
+
+    // පිටුව Load වී අවසන් වූ පසු පමණක් ප්ලේයර් එක සකසන්න
+    window.addEventListener('load', initPlyr);
 
     function checkAccess() {
         if (prompt("Enter Security Code:") === "544544") {
             document.getElementById('adminPanel').style.display = 'block';
-        } else {
-            alert("Access Denied!");
-        }
+        } else { alert("Access Denied!"); }
     }
 
-    function closeAdmin() {
-        document.getElementById('adminPanel').style.display = 'none';
-        document.getElementById('m3u8Url').value = ''; 
-    }
+    function closeAdmin() { document.getElementById('adminPanel').style.display = 'none'; }
 
     function updateStream() {
         let newUrl = document.getElementById('m3u8Url').value;
         if (newUrl) {
-            let now = new Date().toLocaleString();
             localStorage.setItem('stream_url', newUrl);
-            localStorage.setItem('last_update_time', now);
-            alert("Stream Updated Successfully!");
+            localStorage.setItem('last_update_time', new Date().toLocaleString());
+            alert("Updated!");
             window.location.reload();
-        } else {
-            alert("Please paste a link first.");
         }
     }
 </script>
